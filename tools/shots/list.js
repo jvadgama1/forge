@@ -114,6 +114,40 @@ const rowsFit = async (page) => {
 };
 
 /**
+ * Where an element is on the page; fails the shot if it isn't showing.
+ * @param {import("playwright-core").Locator} locator
+ */
+const boxOf = async (locator) => {
+  const found = await locator.boundingBox();
+  if (!found) throw new Error(`Not on screen: ${locator}`);
+  return found;
+};
+
+/**
+ * Fails the shot unless Earlier date sits at the bottom of Start workout, on
+ * one row with Workouts and below Start freestyle (#207): it's rarely used,
+ * so it stays out of the way of the gyms and the start buttons.
+ * @param {Page} page
+ */
+const earlierDateAtBottom = async (page) => {
+  const chip = await boxOf(page.getByRole("button", { name: "Earlier date" }));
+  const workouts = await boxOf(page.getByRole("link", { name: "Workouts" }));
+  const start = await boxOf(
+    page.getByRole("button", { name: "Start freestyle" }),
+  );
+  const problems = [];
+  if (
+    Math.abs(chip.y - workouts.y) > 1 ||
+    Math.abs(chip.height - workouts.height) > 1
+  )
+    problems.push("not on one row with Workouts");
+  if (chip.x < workouts.x) problems.push("before Workouts, not after it");
+  if (chip.y < start.y + start.height) problems.push("above Start freestyle");
+  if (problems.length)
+    throw new Error(`Earlier date out of place: ${problems.join("; ")}`);
+};
+
+/**
  * Fails the shot unless Log set stays in reach on the logging screen (#63),
  * both at the top of the screen and scrolled to its end: whole, inside the
  * gutters, and pinned just above the tab bar (the bottom of the screen
@@ -131,8 +165,7 @@ const logSetInReach = async (page, resting) => {
   await inGutters(page, ".dock .button");
   /** @param {import("playwright-core").Locator} locator */
   const box = async (locator) => {
-    const found = await locator.boundingBox();
-    if (!found) throw new Error(`Not on screen: ${locator}`);
+    const found = await boxOf(locator);
     return { top: found.y, bottom: found.y + found.height };
   };
   const screen = /** @type {{ height: number }} */ (page.viewportSize());
@@ -1295,6 +1328,39 @@ export const SHOTS = [
     steps: async (page) => {
       await page.getByRole("button", { name: "Earlier date" }).click();
       await page.getByLabel("Workout date").waitFor();
+      await earlierDateAtBottom(page);
+    },
+  },
+  {
+    // Starting with Earlier date on still starts the workout on that date
+    // (#20), wherever the chip and its field sit (#207).
+    name: "log-back-dated",
+    as: "owner",
+    route: "/log",
+    seed: GYMS,
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Earlier date" }).click();
+      await page.getByLabel("Workout date").fill("2026-10-20");
+      await page.getByRole("button", { name: "Start freestyle" }).click();
+      await page.getByText("At Work · Oct 20").waitFor({ timeout: 5000 });
+    },
+  },
+  {
+    // Earlier date turned on, a date picked, then turned off again: the
+    // workout starts today, so its header says no date (#20, #207).
+    name: "log-earlier-date-off",
+    as: "owner",
+    route: "/log",
+    seed: GYMS,
+    steps: async (page) => {
+      const chip = page.getByRole("button", { name: "Earlier date" });
+      await chip.click();
+      await page.getByLabel("Workout date").fill("2026-10-20");
+      await chip.click();
+      await page.getByRole("button", { name: "Start freestyle" }).click();
+      await page
+        .getByText("At Work", { exact: true })
+        .waitFor({ timeout: 5000 });
     },
   },
   { name: "body-weight-empty", as: "owner", route: "/body-weight", seed: GYMS },
@@ -1323,7 +1389,13 @@ export const SHOTS = [
       await page.getByRole("heading", { name: "Add to Pull A" }).waitFor();
     },
   },
-  { name: "log-routines", as: "owner", route: "/log", seed: ROUTINE },
+  {
+    name: "log-routines",
+    as: "owner",
+    route: "/log",
+    seed: ROUTINE,
+    steps: earlierDateAtBottom,
+  },
   {
     name: "routine-workout",
     as: "owner",
