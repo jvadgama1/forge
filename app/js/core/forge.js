@@ -5,18 +5,11 @@ import { TYPE_RULES, distanceUnit } from "./exercise-types.js";
 import { fromKg, inKg, plusBody } from "./units.js";
 import {
   DEFAULT_RANGE,
-  calendarCard,
-  dayBehind,
-  displayUnit,
-  inWeek,
-  regionBehind,
-  regionSplitCard,
-  tonnageBehind,
-  tonnageCard,
+  boardCards,
+  boardInputs,
   countsIn,
   e1rmHeadline,
-  hardSetsBehind,
-  hardSetsCard,
+  listBehind,
   rangeFor,
 } from "./dashboard.js";
 
@@ -1456,66 +1449,24 @@ export function createForge({
     async dashboardInParts() {
       // One read of the workouts for the whole board, so opening Stats
       // costs one Firestore query however many exercises there are.
-      const board = await boardInputs();
+      const board = await readBoard();
       return { ...(await boardFirst(board)), rest: () => boardRest(board) };
     },
 
     /**
      * The workouts behind a mark on the Stats board (#84; spec #80,
-     * stories 51–52): a muscle group's bar over the range it was drawn in,
-     * so a reloaded list stays the same, or a calendar day (#86).
+     * stories 51–52), each titled: a muscle group's bar over the range it
+     * was drawn in, so a reloaded list stays the same, a calendar day
+     * (#86), a week's tonnage bar (#87) or a region's part of a week (#88).
      * @param {Mark} mark
      */
     async workoutsBehind(mark) {
-      const finished = finishedOf(await listWorkouts());
-      if (mark.kind === "region") {
-        const weekWorkouts = finished.filter((w) => inWeek(w.date, mark.week));
-        const behind = regionBehind(
-          weekWorkouts,
-          await exercisesIn(weekWorkouts),
-          mark.region,
-        );
-        return {
-          kind: mark.kind,
-          ...behind,
-          workouts: await titled(weekWorkouts, behind.workouts),
-        };
-      }
-      if (mark.kind === "tonnage") {
-        const weekWorkouts = finished.filter((w) => inWeek(w.date, mark.week));
-        const behind = tonnageBehind(
-          weekWorkouts,
-          await exercisesIn(weekWorkouts),
-          await bodyWeightLookup(),
-          displayUnit(finished),
-        );
-        return {
-          kind: mark.kind,
-          ...behind,
-          workouts: await titled(weekWorkouts, behind.workouts),
-        };
-      }
-      if (mark.kind === "day") {
-        const dayWorkouts = finished.filter((w) => w.date === mark.date);
-        const behind = dayBehind(dayWorkouts, await exercisesIn(dayWorkouts));
-        return {
-          kind: mark.kind,
-          ...behind,
-          workouts: await titled(dayWorkouts, behind.workouts),
-        };
-      }
-      const range = rangeFor(mark.range, localDate(now()));
-      const counted = finished.filter(countsIn(range));
-      const behind = hardSetsBehind(
-        counted,
-        await exercisesIn(counted),
-        mark.muscleGroup,
-      );
+      const { range, workouts } = await readBoard();
+      const inputs = await inputsOf(range, workouts);
+      const behind = listBehind(mark, inputs);
       return {
-        kind: mark.kind,
-        range,
         ...behind,
-        workouts: await titled(counted, behind.workouts),
+        workouts: await titled(inputs.finished, behind.workouts),
       };
     },
   };
@@ -2439,7 +2390,7 @@ export function createForge({
    * What the Stats board is drawn from (spec #80): the settings, the range
    * last chosen and every workout, read once.
    */
-  async function boardInputs() {
+  async function readBoard() {
     const chosen = await settings();
     const range = rangeFor(
       chosen.dashboardRange ?? DEFAULT_RANGE,
@@ -2448,11 +2399,29 @@ export function createForge({
     return { chosen, range, workouts: await listWorkouts() };
   }
 
-  /** @typedef {Awaited<ReturnType<typeof boardInputs>>} BoardInputs */
+  /** @typedef {Awaited<ReturnType<typeof readBoard>>} BoardRead */
+
+  /**
+   * The board's inputs from one read (spec #209), for its cards after the
+   * e1RM card and the lists behind their marks alike: every finished
+   * workout, their exercises and the body weight on a date.
+   * @param {Range} range
+   * @param {Workout[]} workouts every workout, newest first
+   */
+  async function inputsOf(range, workouts) {
+    const finished = finishedOf(workouts);
+    return boardInputs({
+      finished,
+      exerciseOf: await exercisesIn(finished),
+      bodyWeightOn: await bodyWeightLookup(),
+      range,
+      today: localDate(now()),
+    });
+  }
 
   /**
    * The board's range and e1RM card (spec #80).
-   * @param {BoardInputs} board
+   * @param {BoardRead} board
    */
   async function boardFirst({ chosen, range, workouts }) {
     const choices = await e1rmChoices(workouts);
@@ -2471,23 +2440,13 @@ export function createForge({
 
   /**
    * The board's cards after the e1RM card (spec #80).
-   * @param {BoardInputs} board
+   * @param {BoardRead} board
    */
   async function boardRest({ range, workouts }) {
-    const counted = workouts.filter(countsIn(range));
-    const exerciseOf = await exercisesIn(counted);
+    const inputs = await inputsOf(range, workouts);
     return {
-      hardSets: hardSetsCard(counted, exerciseOf),
-      calendar: calendarCard(counted, exerciseOf, range, localDate(now())),
-      tonnage: tonnageCard(
-        counted,
-        exerciseOf,
-        await bodyWeightLookup(),
-        range,
-        displayUnit(finishedOf(workouts)),
-      ),
-      regionSplit: regionSplitCard(counted, exerciseOf, range),
-      records: await recordTimeline(finishedOf(workouts), range, exerciseOf),
+      ...boardCards(inputs),
+      records: await recordTimeline(inputs.finished, range, inputs.exerciseOf),
     };
   }
 
