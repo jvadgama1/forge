@@ -4,7 +4,7 @@
 // route names the mark (and a bar's range), so a reload shows the same
 // list. Each kind of mark is described once, in KINDS.
 import { h } from "../dom.js";
-import { isRangeId } from "../core/dashboard.js";
+import { isCalendarDate, isRangeId, isWeekStart } from "../core/dashboard.js";
 import {
   MUSCLE_GROUPS,
   REGIONS,
@@ -32,9 +32,6 @@ import { pastWorkoutView } from "./past-workout.js";
  * @param {number} n
  */
 const hardSets = (n) => `${setCount(n)} ${n === 1 ? "hard set" : "hard sets"}`;
-
-// A date in a route: YYYY-MM-DD.
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * How one kind of mark is written in a route, named, and introduced.
@@ -75,7 +72,7 @@ const KINDS = {
   day: {
     id: (mark) => mark.date,
     parse: ([date]) =>
-      DATE.test(date ?? "") ? { kind: "day", date } : undefined,
+      isCalendarDate(date) ? { kind: "day", date } : undefined,
     name: (mark) => monthDay(mark.date),
     intro: (behind, _name, rows) => [
       "Workouts that day",
@@ -89,7 +86,7 @@ const KINDS = {
     id: (mark) => `${mark.region}:${mark.week}`,
     parse: ([region, week]) => {
       const known = REGIONS.find((r) => r.id === region);
-      return known && DATE.test(week ?? "")
+      return known && isWeekStart(week)
         ? { kind: "region", region: known.id, week }
         : undefined;
     },
@@ -106,7 +103,7 @@ const KINDS = {
   tonnage: {
     id: (mark) => mark.week,
     parse: ([week]) =>
-      DATE.test(week ?? "") ? { kind: "tonnage", week } : undefined,
+      isWeekStart(week) ? { kind: "tonnage", week } : undefined,
     name: (mark) => `Week of ${monthDay(mark.week)}`,
     intro: (behind, _name, rows) => [
       "Tonnage",
@@ -154,15 +151,17 @@ export const openMark = (workoutIds, mark) =>
 export const markId = (mark) => `${mark.kind}:${kindOf(mark).id(mark)}`;
 
 /**
- * The mark a route segment names, if it names one.
+ * The mark a route segment names, if it names one: only a segment written
+ * exactly as `markId` writes that mark, so extra parts name nothing (#213).
  * @param {string | undefined} id
  * @returns {Mark | undefined}
  */
 export function parseMark(id) {
   const [kind, ...parts] = (id ?? "").split(":");
-  return Object.hasOwn(KINDS, kind)
+  const mark = Object.hasOwn(KINDS, kind)
     ? KINDS[/** @type {keyof typeof KINDS} */ (kind)].parse(parts)
     : undefined;
+  return mark && markId(mark) === id ? mark : undefined;
 }
 
 // A workout opened from the list keeps the mark in its route, so on a wide

@@ -73,7 +73,30 @@ describe("a Stats board mark as a route segment", () => {
     "region:arms:2026-10-19",
     "region:2026-10-19:push",
     "Day:2026-10-20",
+    // More parts than the kind writes (#213).
+    "hard-sets:chest:12w:junk",
+    "day:2026-10-20:junk",
+    "day:2026-10-20:",
+    "tonnage:2026-10-19:junk",
+    "region:push:2026-10-19:junk",
+    // Dates of the right shape that aren't on the calendar (#213).
+    "day:2026-13-45",
+    "day:2026-02-30",
+    "day:2027-02-29",
+    "day:2026-00-10",
+    "tonnage:2026-13-45",
+    "region:push:2026-02-30",
+    // A board week starts on a Monday (#213): a Tuesday and a Sunday.
+    "tonnage:2026-10-20",
+    "region:push:2026-10-25",
   ])("reads a malformed segment, %j, as no mark", (segment) => {
     expect(parseMark(segment)).toBeUndefined();
   });
+
+  it.each(["2028-02-29", "2026-12-31", "2026-10-25"])(
+    "reads a day on the calendar, %s, as a day mark",
+    (date) => {
+      expect(parseMark(`day:${date}`)).toEqual({ kind: "day", date });
+    },
+  );
 });

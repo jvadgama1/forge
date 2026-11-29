@@ -128,6 +128,17 @@ const dayNumber = (date) => Date.parse(`${date}T00:00:00Z`) / DAY;
 const dateOf = (day) => new Date(day * DAY).toISOString().slice(0, 10);
 
 /**
+ * Whether a string is a YYYY-MM-DD date on the calendar (#213): it reads
+ * as a day and that day writes back as the same string, so "2026-13-45",
+ * "2026-02-30" and "2026-10-2" aren't.
+ * @param {string | undefined} date
+ */
+export function isCalendarDate(date) {
+  const day = dayNumber(date ?? "");
+  return Number.isFinite(day) && dateOf(day) === date;
+}
+
+/**
  * Whether a workout counts on the board (spec #80, Rules: Counted
  * workouts): finished, and dated in the range, back-dated or not.
  * @param {Range} range
@@ -169,6 +180,14 @@ function mondayOf(date) {
   // The epoch's day 0 was a Thursday; Monday is 0 here.
   return dateOf(day - ((day + 3) % 7));
 }
+
+/**
+ * Whether a string names a board week: a calendar date that is a Monday
+ * (#213).
+ * @param {string | undefined} date
+ */
+export const isWeekStart = (date) =>
+  isCalendarDate(date) && mondayOf(/** @type {string} */ (date)) === date;
 
 // The weekly hard-set target band (DESIGN.md § Dashboard; spec #80).
 export const TARGET = { min: 10, max: 20 };
@@ -518,7 +537,7 @@ export function listBehind(mark, inputs) {
  */
 function heldInWeek({ week }, { finished }) {
   // A date the calendar doesn't have (a hand-typed link) is no Monday.
-  if (Number.isNaN(dayNumber(week)) || mondayOf(week) !== week) return [];
+  if (!isWeekStart(week)) return [];
   const next = dateOf(dayNumber(week) + 7);
   return finished.filter((w) => w.date >= week && w.date < next);
 }
