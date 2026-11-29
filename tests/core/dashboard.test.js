@@ -619,6 +619,27 @@ describe("dashboard calendar (spec #80; #86)", () => {
     ]);
     expect(behind.total).toBe(11);
   });
+
+  it("lists every workout of a day behind its square, a cardio-only one at 0 hard sets", async () => {
+    const { f } = await withWorkouts(
+      past(
+        "bench",
+        "2026-10-20",
+        "bench-press",
+        sets(3),
+        "2026-10-20T07:00:00.000Z",
+      ),
+      past("cardio", "2026-10-20", "treadmill", [
+        { ...set(0, 0), seconds: 1200 },
+      ]),
+    );
+    const behind = await f.workoutsBehind({ kind: "day", date: "2026-10-20" });
+    expect(behind.workouts.map((w) => [w.workoutId, w.value])).toEqual([
+      ["cardio", 0],
+      ["bench", 3],
+    ]);
+    expect(behind.total).toBe(3);
+  });
 });
 
 describe("dashboard tonnage (spec #80; #87)", () => {
@@ -716,6 +737,24 @@ describe("dashboard tonnage (spec #80; #87)", () => {
       ["a", 1000],
     ]);
     expect(behind.total).toBe(3000);
+  });
+
+  it("lists every workout of a week behind its bar, one with no tonnage at 0", async () => {
+    const { f } = await withWorkouts(
+      past("bench", "2026-10-20", "bench-press", [set(100, 10)]),
+      past("cardio", "2026-10-22", "treadmill", [
+        { ...set(0, 0), seconds: 1200 },
+      ]),
+    );
+    const behind = await f.workoutsBehind({
+      kind: "tonnage",
+      week: "2026-10-19",
+    });
+    expect(behind.workouts.map((w) => [w.workoutId, w.value])).toEqual([
+      ["cardio", 0],
+      ["bench", 1000],
+    ]);
+    expect(behind.total).toBe(1000);
   });
 
   it("counts the body weight on the day: the latest entry on or before it, in any unit", async () => {
