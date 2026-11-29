@@ -132,6 +132,7 @@ const dateOf = (day) => new Date(day * DAY).toISOString().slice(0, 10);
  * as a day and that day writes back as the same string, so "2026-13-45",
  * "2026-02-30" and "2026-10-2" aren't.
  * @param {string | undefined} date
+ * @returns {date is string}
  */
 export function isCalendarDate(date) {
   const day = dayNumber(date ?? "");
@@ -187,7 +188,7 @@ function mondayOf(date) {
  * @param {string | undefined} date
  */
 export const isWeekStart = (date) =>
-  isCalendarDate(date) && mondayOf(/** @type {string} */ (date)) === date;
+  isCalendarDate(date) && mondayOf(date) === date;
 
 // The weekly hard-set target band (DESIGN.md § Dashboard; spec #80).
 export const TARGET = { min: 10, max: 20 };
@@ -536,7 +537,8 @@ export function listBehind(mark, inputs) {
  * @param {BoardInputs} inputs
  */
 function heldInWeek({ week }, { finished }) {
-  // A date the calendar doesn't have (a hand-typed link) is no Monday.
+  // The route already refuses a week that isn't a Monday (#213); this
+  // guards any other caller of listBehind.
   if (!isWeekStart(week)) return [];
   const next = dateOf(dayNumber(week) + 7);
   return finished.filter((w) => w.date >= week && w.date < next);
