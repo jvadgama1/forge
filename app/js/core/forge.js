@@ -1461,8 +1461,7 @@ export function createForge({
      * @param {Mark} mark
      */
     async workoutsBehind(mark) {
-      const { range, workouts } = await readBoard();
-      const inputs = await inputsOf(range, workouts);
+      const inputs = await lookUpBoardInputs(await readBoard());
       const behind = listBehind(mark, inputs);
       return {
         ...behind,
@@ -2387,35 +2386,34 @@ export function createForge({
   }
 
   /**
-   * What the Stats board is drawn from (spec #80): the settings, the range
-   * last chosen and every workout, read once.
+   * What the Stats board is drawn from (spec #80): the settings, today, the
+   * range last chosen (ending with today's week) and every workout, read
+   * once.
    */
   async function readBoard() {
     const chosen = await settings();
-    const range = rangeFor(
-      chosen.dashboardRange ?? DEFAULT_RANGE,
-      localDate(now()),
-    );
-    return { chosen, range, workouts: await listWorkouts() };
+    const today = localDate(now());
+    const range = rangeFor(chosen.dashboardRange ?? DEFAULT_RANGE, today);
+    return { chosen, today, range, workouts: await listWorkouts() };
   }
 
   /** @typedef {Awaited<ReturnType<typeof readBoard>>} BoardRead */
 
   /**
    * The board's inputs from one read (spec #209), for its cards after the
-   * e1RM card and the lists behind their marks alike: every finished
-   * workout, their exercises and the body weight on a date.
-   * @param {Range} range
-   * @param {Workout[]} workouts every workout, newest first
+   * e1RM card and the lists behind their marks alike: the read's finished
+   * workouts, range and today, with their exercises and the body weight on
+   * a date looked up.
+   * @param {BoardRead} board
    */
-  async function inputsOf(range, workouts) {
+  async function lookUpBoardInputs({ today, range, workouts }) {
     const finished = finishedOf(workouts);
     return boardInputs({
       finished,
       exerciseOf: await exercisesIn(finished),
       bodyWeightOn: await bodyWeightLookup(),
       range,
-      today: localDate(now()),
+      today,
     });
   }
 
@@ -2442,11 +2440,15 @@ export function createForge({
    * The board's cards after the e1RM card (spec #80).
    * @param {BoardRead} board
    */
-  async function boardRest({ range, workouts }) {
-    const inputs = await inputsOf(range, workouts);
+  async function boardRest(board) {
+    const inputs = await lookUpBoardInputs(board);
     return {
       ...boardCards(inputs),
-      records: await recordTimeline(inputs.finished, range, inputs.exerciseOf),
+      records: await recordTimeline(
+        inputs.finished,
+        inputs.range,
+        inputs.exerciseOf,
+      ),
     };
   }
 

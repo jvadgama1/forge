@@ -125,8 +125,8 @@ _Avoid_: PR (collides with "pull request" in this project's process vocabulary)
 ## Stats board
 
 **Stats board**:
-The screen of cards that shows training over a range of whole weeks (4 weeks, 12 weeks or a year): the e1RM trend, hard sets per muscle group with the body heat map, the calendar, tonnage, the region split and the record timeline.
-_Avoid_: Dashboard, stats page
+The screen of cards that shows training over a range of whole weeks: 4 weeks, 12 weeks or a year.
+_Avoid_: Stats page
 
 **Mark**:
 Something drawn on the Stats board that stands for several workouts and opens the list of them: a muscle group's hard-sets bar, a calendar day, a week's tonnage bar, or a region's part of a week. An e1RM point or a record row opens a single workout, so it isn't a mark.

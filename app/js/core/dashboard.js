@@ -189,31 +189,23 @@ export const boardInputs = (read) => ({
 });
 
 /**
- * The counted workouts over a range (spec #80, Rules: Counted workouts),
- * newest first.
- * @param {RangeId} id
- * @param {BoardInputs} inputs
- */
-const countedOver = (id, { finished, today }) =>
-  finished.filter(countsIn(rangeFor(id, today)));
-
-/**
- * One workout's hard sets by muscle group, worked out once per board read:
- * every muscle group's bar asks for the same workouts' shares.
+ * Each workout's hard sets by muscle group, kept for as long as its board
+ * inputs are, since every muscle group's bar asks for the same workouts'.
  * @type {WeakMap<BoardInputs, WeakMap<Workout, Map<MuscleGroup, number>>>}
  */
-const hardSetsRead = new WeakMap();
+const hardSetsMemo = new WeakMap();
 
 /**
+ * One workout's hard sets by muscle group, worked out once per board read.
  * @param {Workout} workout
  * @param {BoardInputs} inputs
  */
 function hardSetsOf(workout, inputs) {
-  let read = hardSetsRead.get(inputs);
-  if (!read) hardSetsRead.set(inputs, (read = new WeakMap()));
-  let counts = read.get(workout);
+  let memo = hardSetsMemo.get(inputs);
+  if (!memo) hardSetsMemo.set(inputs, (memo = new WeakMap()));
+  let counts = memo.get(workout);
   if (!counts)
-    read.set(workout, (counts = hardSetsIn(workout, inputs.exerciseOf)));
+    memo.set(workout, (counts = hardSetsIn(workout, inputs.exerciseOf)));
   return counts;
 }
 
@@ -235,7 +227,8 @@ const MARK_KINDS = {
         muscleGroup: id,
         range: range.id,
       })),
-    holds: (mark, inputs) => countedOver(mark.range, inputs),
+    holds: (mark, { finished, today }) =>
+      finished.filter(countsIn(rangeFor(mark.range, today))),
     share: (workout, mark, inputs) =>
       hardSetsOf(workout, inputs).get(mark.muscleGroup) ?? 0,
     leavesOutZero: true,
@@ -248,10 +241,11 @@ const MARK_KINDS = {
  * @template {Mark} M
  * @param {MarkKind<M>} kind
  * @param {M} mark
+ * @param {Workout[]} held the workouts the mark holds
  * @param {BoardInputs} inputs
  */
-function sharesOf(kind, mark, inputs) {
-  const each = kind.holds(mark, inputs).map((w) => ({
+function sharesOf(kind, mark, held, inputs) {
+  const each = held.map((w) => ({
     workoutId: w.id,
     date: w.date,
     gymId: w.gymId,
@@ -275,13 +269,16 @@ const totalOf = (shares) => shares.reduce((n, w) => n + w.value, 0);
  */
 function hardSetsCard(inputs) {
   const kind = MARK_KINDS["hard-sets"];
-  const trainingWeeks = trainingWeeksOf(countedOver(inputs.range.id, inputs));
+  const marks = kind.marks(inputs);
+  // Every bar holds the same workouts: those counted in the board's range.
+  const held = marks[0] ? kind.holds(marks[0], inputs) : [];
+  const trainingWeeks = trainingWeeksOf(held);
   return {
     trainingWeeks,
-    muscleGroups: kind.marks(inputs).map((mark) => {
+    muscleGroups: marks.map((mark) => {
       const { id, label, region } = muscleGroup(mark.muscleGroup);
       const perWeek = perWeekOf(
-        totalOf(sharesOf(kind, mark, inputs)),
+        totalOf(sharesOf(kind, mark, held, inputs)),
         trainingWeeks,
       );
       return {
@@ -305,9 +302,10 @@ function hardSetsCard(inputs) {
  */
 function hardSetsBehind(mark, inputs) {
   const kind = MARK_KINDS["hard-sets"];
-  const workouts = sharesOf(kind, mark, inputs);
+  const held = kind.holds(mark, inputs);
+  const workouts = sharesOf(kind, mark, held, inputs);
   const total = totalOf(workouts);
-  const trainingWeeks = trainingWeeksOf(kind.holds(mark, inputs));
+  const trainingWeeks = trainingWeeksOf(held);
   return {
     range: rangeFor(mark.range, inputs.today),
     workouts,
@@ -357,6 +355,7 @@ export function listBehind(mark, inputs) {
     const day = finished.filter((w) => w.date === mark.date);
     return { kind: mark.kind, ...dayBehind(day, exerciseOf) };
   }
+  // A muscle group's bar, the one kind in the mark-kind table so far.
   return { kind: mark.kind, ...hardSetsBehind(mark, inputs) };
 }
 
