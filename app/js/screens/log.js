@@ -177,8 +177,7 @@ export function logView({ forge, id: asked }) {
   /**
    * "Earlier date": a chip that opens a date field, for logging a workout
    * afterwards with its real date (#20; spec #3, story 55). Today unless
-   * it's on. The chip sits beside Workouts and the field opens under them
-   * (#207).
+   * it's on.
    */
   function pastDate() {
     const today = forge.today();
