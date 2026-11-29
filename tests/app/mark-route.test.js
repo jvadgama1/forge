@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { MUSCLE_GROUPS, REGIONS } from "../../app/js/core/muscle-groups.js";
 import { markId, parseMark } from "../../app/js/screens/mark.js";
+import { RANGES } from "../core/board-fixture.js";
 
-/** @import { Mark, RangeId } from "../../app/js/core/dashboard.js" */
+/** @import { Mark } from "../../app/js/core/dashboard.js" */
 
 // A mark on the Stats board written as a route segment reads back as the
 // same mark (#210; spec #209, story 24), so a link to it, a reload or a
 // wide screen's side list opens the list it was drawn for.
-
-/** @type {RangeId[]} */
-const RANGES = ["4w", "12w", "1y"];
 
 // Marks of every kind, keyed by kind, so a new kind of mark can't be left
 // out: the type check fails until it has some here.

@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { MUSCLE_GROUPS } from "../../app/js/core/muscle-groups.js";
-import { forgeOverSixty, wholeBoard } from "./board-fixture.js";
-
-/** @import { RangeId } from "../../app/js/core/dashboard.js" */
+import { RANGES, forgeOverSixty, wholeBoard } from "./board-fixture.js";
 
 // Every mark the Stats board draws agrees with the list behind it (#210;
 // spec #209, stories 2–6): over the sixty workouts, for each range, each
 // mark is opened through the core and its list's rows add up to the
-// number on the card. Written against the board as it was before its
-// marks moved onto shares, so it shows that move kept the agreement.
+// number on the card, so a change to how a card counts can't leave the
+// list behind its marks saying something else.
 
 /**
  * The sum of a list's rows.
@@ -19,7 +17,7 @@ const sumOf = (rows) => rows.reduce((n, row) => n + row.value, 0);
 /** @param {{ workoutId: string }[]} rows */
 const idsOf = (rows) => rows.map((row) => row.workoutId);
 
-describe.each(/** @type {RangeId[]} */ (["4w", "12w", "1y"]))(
+describe.each(RANGES)(
   "every mark on the Stats board over sixty workouts, over %s",
   (range) => {
     it("lists, behind each muscle group's bar, workouts giving its hard sets a week", async () => {

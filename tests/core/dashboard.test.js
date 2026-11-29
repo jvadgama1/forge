@@ -57,11 +57,11 @@ const sets = (n, more = {}) =>
 
 /**
  * A muscle group's row on the hard-sets card.
- * @param {Awaited<ReturnType<typeof wholeBoard>>} dashboard
+ * @param {Awaited<ReturnType<typeof wholeBoard>>} board
  * @param {string} id
  */
-const muscleGroup = (dashboard, id) =>
-  dashboard.hardSets.muscleGroups.find((m) => m.id === id);
+const muscleGroup = (board, id) =>
+  board.hardSets.muscleGroups.find((m) => m.id === id);
 
 /**
  * A set of `load` lb × `reps`, with optional flags.

@@ -9,6 +9,9 @@ import { sixtyWorkouts } from "../../tools/timing/sixty-workouts.js";
 /** @import { Forge } from "../../app/js/core/forge.js" */
 /** @import { RangeId } from "../../app/js/core/dashboard.js" */
 
+/** Every range the board offers. @type {RangeId[]} */
+export const RANGES = ["4w", "12w", "1y"];
+
 /**
  * The core over the sixty workouts, at noon on Sunday 25 Oct 2026, the
  * board on `range`.
