@@ -189,27 +189,6 @@ export const boardInputs = (read) => ({
 });
 
 /**
- * Each workout's hard sets by muscle group, kept for as long as its board
- * inputs are, since every muscle group's bar asks for the same workouts'.
- * @type {WeakMap<BoardInputs, WeakMap<Workout, Map<MuscleGroup, number>>>}
- */
-const hardSetsMemo = new WeakMap();
-
-/**
- * One workout's hard sets by muscle group, worked out once per board read.
- * @param {Workout} workout
- * @param {BoardInputs} inputs
- */
-function hardSetsOf(workout, inputs) {
-  let memo = hardSetsMemo.get(inputs);
-  if (!memo) hardSetsMemo.set(inputs, (memo = new WeakMap()));
-  let counts = memo.get(workout);
-  if (!counts)
-    memo.set(workout, (counts = hardSetsIn(workout, inputs.exerciseOf)));
-  return counts;
-}
-
-/**
  * The kinds of mark that open the workouts behind them, each described
  * once (spec #209). #212 moves the calendar day, the week's tonnage and
  * the region's part of a week here.
@@ -229,8 +208,8 @@ const MARK_KINDS = {
       })),
     holds: (mark, { finished, today }) =>
       finished.filter(countsIn(rangeFor(mark.range, today))),
-    share: (workout, mark, inputs) =>
-      hardSetsOf(workout, inputs).get(mark.muscleGroup) ?? 0,
+    share: (workout, mark, { exerciseOf }) =>
+      hardSetsIn(workout, exerciseOf).get(mark.muscleGroup) ?? 0,
     leavesOutZero: true,
   },
 };
