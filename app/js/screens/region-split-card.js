@@ -10,9 +10,9 @@ import { chartRoot, explore, grid, linear, niceRange, svg } from "./chart.js";
 import { openMark } from "./mark.js";
 import { countOf, monthDay, setCount } from "./screen.js";
 
-/** @import { Forge } from "../core/forge.js" */
+/** @import { BoardCards } from "../core/forge.js" */
 /** @import { Frame } from "./chart.js" */
-/** @typedef {Awaited<ReturnType<Forge["dashboard"]>>["regionSplit"]} RegionSplit */
+/** @typedef {BoardCards["regionSplit"]} RegionSplit */
 
 /** @type {Frame} */
 const FRAME = {

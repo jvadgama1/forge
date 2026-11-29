@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 import { createForge } from "../../app/js/core/forge.js";
 import { createMemoryStore } from "../../app/js/store/memory-store.js";
+import { wholeBoard } from "./board-fixture.js";
 import { library as strength } from "./library-fixture.js";
 
 /** @import { Workout, WorkoutSet } from "../../app/js/core/types.js" */
@@ -56,11 +57,11 @@ const sets = (n, more = {}) =>
 
 /**
  * A muscle group's row on the hard-sets card.
- * @param {Awaited<ReturnType<ReturnType<typeof createForge>["dashboard"]>>} dashboard
+ * @param {Awaited<ReturnType<typeof wholeBoard>>} board
  * @param {string} id
  */
-const muscleGroup = (dashboard, id) =>
-  dashboard.hardSets.muscleGroups.find((m) => m.id === id);
+const muscleGroup = (board, id) =>
+  board.hardSets.muscleGroups.find((m) => m.id === id);
 
 /**
  * A set of `load` lb × `reps`, with optional flags.
@@ -132,7 +133,7 @@ async function withWorkouts(...workouts) {
 describe("dashboard range (spec #80; #82)", () => {
   it("covers 12 whole Monday-to-Sunday weeks by default, ending with the current week", async () => {
     const { f } = await withWorkouts();
-    expect((await f.dashboard()).range).toEqual({
+    expect((await wholeBoard(f)).range).toEqual({
       id: "12w",
       weeks: 12,
       from: "2026-08-10",
@@ -143,14 +144,14 @@ describe("dashboard range (spec #80; #82)", () => {
   it("covers 4 weeks or a year when chosen", async () => {
     const { f } = await withWorkouts();
     await f.chooseDashboard({ range: "4w" });
-    expect((await f.dashboard()).range).toEqual({
+    expect((await wholeBoard(f)).range).toEqual({
       id: "4w",
       weeks: 4,
       from: "2026-10-05",
       to: "2026-11-01",
     });
     await f.chooseDashboard({ range: "1y" });
-    expect((await f.dashboard()).range).toEqual({
+    expect((await wholeBoard(f)).range).toEqual({
       id: "1y",
       weeks: 52,
       from: "2025-11-03",
@@ -166,7 +167,7 @@ describe("dashboard range (spec #80; #82)", () => {
       past("4w-in", "2026-10-05", "bench-press", [set(150, 6)]),
     );
     const shown = async () =>
-      (await f.dashboard()).e1rm?.points.map((p) => p.workoutId);
+      (await wholeBoard(f)).e1rm?.points.map((p) => p.workoutId);
     await f.chooseDashboard({ range: "4w" });
     expect(await shown()).toEqual(["4w-in"]);
     await f.chooseDashboard({ range: "1y" });
@@ -177,15 +178,15 @@ describe("dashboard range (spec #80; #82)", () => {
     const { f, store, now } = await withWorkouts();
     await f.chooseDashboard({ range: "4w" });
     const later = createForge({ store, library, now });
-    expect((await later.dashboard()).range.id).toBe("4w");
+    expect((await wholeBoard(later)).range.id).toBe("4w");
   });
 
   it("starts the week on Monday, so a Monday or a Sunday today keeps its week", async () => {
     const store = createMemoryStore();
     const on = (/** @type {number} */ day) =>
       createForge({ store, library, now: () => new Date(2026, 9, day, 9) });
-    expect((await on(26).dashboard()).range.to).toBe("2026-11-01");
-    expect((await on(25).dashboard()).range.to).toBe("2026-10-25");
+    expect((await wholeBoard(on(26))).range.to).toBe("2026-11-01");
+    expect((await wholeBoard(on(25))).range.to).toBe("2026-10-25");
   });
 });
 
@@ -209,7 +210,7 @@ describe("dashboard e1RM trend (spec #80; #82)", () => {
       ),
       inProgress(past("today", "2026-10-28", "bench-press", [set(225, 5)])),
     );
-    const { e1rm } = await f.dashboard();
+    const { e1rm } = await wholeBoard(f);
     expect(e1rm?.exerciseId).toBe("bench-press");
     expect(e1rm?.unit).toBe("lb");
     expect(toCents(e1rm?.points)).toEqual([
@@ -225,7 +226,7 @@ describe("dashboard e1RM trend (spec #80; #82)", () => {
       past("oct-1", "2026-10-01", "bench-press", [set(150, 9)]), // 195
       past("oct-5", "2026-10-05", "bench-press", [set(165, 6)]), // 198
     );
-    const { e1rm } = await f.dashboard();
+    const { e1rm } = await wholeBoard(f);
     expect(e1rm?.latest).toBeCloseTo(198, 2);
     expect(e1rm?.change?.value).toBeCloseTo(18, 2);
     expect(e1rm?.change?.weeks).toBe(8); // Aug 10 to Oct 5: 56 days
@@ -236,7 +237,7 @@ describe("dashboard e1RM trend (spec #80; #82)", () => {
       past("aug-3", "2026-08-03", "bench-press", [set(150, 6)]),
       past("oct-5", "2026-10-05", "bench-press", [set(165, 6)]),
     );
-    const { e1rm } = await f.dashboard();
+    const { e1rm } = await wholeBoard(f);
     expect(e1rm?.latest).toBeCloseTo(198, 2);
     expect(e1rm?.change).toBeUndefined();
   });
@@ -253,7 +254,7 @@ describe("dashboard e1RM trend (spec #80; #82)", () => {
         past("today", "2026-10-28", "incline-db-press", [set(50, 10)]),
       ),
     );
-    expect((await f.dashboard()).e1rm?.choices).toEqual([
+    expect((await wholeBoard(f)).e1rm?.choices).toEqual([
       { id: "bench-press", name: "Bench Press" },
       { id: "lat-pulldown", name: "Lat Pulldown" },
     ]);
@@ -265,7 +266,7 @@ describe("dashboard e1RM trend (spec #80; #82)", () => {
       past("legs", "2026-10-22", "leg-press", [set(300, 10)]),
       past("dips", "2026-10-23", "assisted-dip", [set(40, 8)]),
     );
-    expect((await f.dashboard()).e1rm?.exerciseId).toBe("leg-press");
+    expect((await wholeBoard(f)).e1rm?.exerciseId).toBe("leg-press");
   });
 
   it("remembers the exercise chosen, on every device", async () => {
@@ -275,7 +276,7 @@ describe("dashboard e1RM trend (spec #80; #82)", () => {
     );
     await f.chooseDashboard({ exerciseId: "bench-press" });
     const later = createForge({ store, library, now });
-    expect((await later.dashboard()).e1rm?.exerciseId).toBe("bench-press");
+    expect((await wholeBoard(later)).e1rm?.exerciseId).toBe("bench-press");
   });
 
   it("falls back to the most recent when the one chosen no longer has an e1RM", async () => {
@@ -285,7 +286,7 @@ describe("dashboard e1RM trend (spec #80; #82)", () => {
     );
     await f.chooseDashboard({ exerciseId: "bench-press" });
     await store.remove("workouts", "bench");
-    expect((await f.dashboard()).e1rm?.exerciseId).toBe("leg-press");
+    expect((await wholeBoard(f)).e1rm?.exerciseId).toBe("leg-press");
   });
 
   it("keeps a chosen exercise with nothing in the range, with no points to draw", async () => {
@@ -294,7 +295,7 @@ describe("dashboard e1RM trend (spec #80; #82)", () => {
       past("legs", "2026-10-22", "leg-press", [set(300, 10)]),
     );
     await f.chooseDashboard({ exerciseId: "bench-press" });
-    const { e1rm } = await f.dashboard();
+    const { e1rm } = await wholeBoard(f);
     expect(e1rm?.exerciseId).toBe("bench-press");
     expect(e1rm?.points).toEqual([]);
     expect(e1rm?.latest).toBeUndefined();
@@ -305,7 +306,7 @@ describe("dashboard e1RM trend (spec #80; #82)", () => {
       past("dips", "2026-10-23", "assisted-dip", [set(40, 8)]),
       inProgress(past("today", "2026-10-28", "bench-press", [set(150, 6)])),
     );
-    expect((await f.dashboard()).e1rm).toBeUndefined();
+    expect((await wholeBoard(f)).e1rm).toBeUndefined();
   });
 
   it("counts the body weight on the day for a bodyweight exercise", async () => {
@@ -313,7 +314,7 @@ describe("dashboard e1RM trend (spec #80; #82)", () => {
       past("pull-ups", "2026-10-20", "pull-up", [set(20, 6)]),
     );
     await f.addBodyWeight({ date: "2026-10-01", load: 180, unit: "lb" });
-    const { e1rm } = await f.dashboard();
+    const { e1rm } = await wholeBoard(f);
     expect(e1rm?.latest).toBeCloseTo(240, 2); // (180 + 20) × (1 + 6/30)
     expect(toCents(e1rm?.points)).toEqual([
       { workoutId: "pull-ups", date: "2026-10-20", value: 240 },
@@ -342,7 +343,7 @@ describe("dashboard e1RM trend (spec #80; #82)", () => {
       },
       past("last month", "2026-09-29", "bench-press", [set(150, 6)]),
     );
-    expect((await f.dashboard()).e1rm?.exerciseId).toBe("leg-press");
+    expect((await wholeBoard(f)).e1rm?.exerciseId).toBe("leg-press");
   });
 
   it("offers no exercise that is no longer in the library", async () => {
@@ -351,7 +352,7 @@ describe("dashboard e1RM trend (spec #80; #82)", () => {
       past("gone", "2026-10-22", "deleted-exercise", [set(100, 8)]),
     );
     await f.chooseDashboard({ exerciseId: "deleted-exercise" });
-    const { e1rm } = await f.dashboard();
+    const { e1rm } = await wholeBoard(f);
     expect(e1rm?.exerciseId).toBe("bench-press");
     expect(e1rm?.choices.map((c) => c.id)).toEqual(["bench-press"]);
   });
@@ -360,7 +361,7 @@ describe("dashboard e1RM trend (spec #80; #82)", () => {
     const { f } = await withWorkouts(
       past("bench", "2026-10-20", "bench-press", [set(150, 6)]),
     );
-    expect((await f.dashboard()).e1rm?.name).toBe("Bench Press");
+    expect((await wholeBoard(f)).e1rm?.name).toBe("Bench Press");
   });
 });
 
@@ -370,7 +371,7 @@ describe("dashboard hard sets (spec #80; #83)", () => {
     const { f } = await withWorkouts(
       past("bench", "2026-10-27", "bench-press", sets(4)),
     );
-    const board = await f.dashboard();
+    const board = await wholeBoard(f);
     expect(muscleGroup(board, "chest")?.perWeek).toBe(4);
     expect(muscleGroup(board, "triceps")?.perWeek).toBe(2);
     expect(muscleGroup(board, "front-delts")?.perWeek).toBe(2);
@@ -397,7 +398,7 @@ describe("dashboard hard sets (spec #80; #83)", () => {
         { exerciseId: "treadmill", sets: [{ ...set(0, 0), seconds: 600 }] },
       ],
     });
-    const board = await f.dashboard();
+    const board = await wholeBoard(f);
     expect(muscleGroup(board, "triceps")?.perWeek).toBe(3);
     expect(muscleGroup(board, "abs")?.perWeek).toBe(1);
     expect(muscleGroup(board, "quads")?.perWeek).toBe(0);
@@ -411,14 +412,14 @@ describe("dashboard hard sets (spec #80; #83)", () => {
       past("oct-22", "2026-10-22", "bench-press", sets(2)), // same week
       past("oct-27", "2026-10-27", "bench-press", sets(2)),
     );
-    const board = await f.dashboard();
+    const board = await wholeBoard(f);
     expect(board.hardSets.trainingWeeks).toBe(3);
     expect(muscleGroup(board, "chest")?.perWeek).toBe(3.3); // 10 / 3, to 0.1
   });
 
   it("lists all 17 muscle groups by region, those with none at 0", async () => {
     const { f } = await withWorkouts();
-    const { muscleGroups } = (await f.dashboard()).hardSets;
+    const { muscleGroups } = (await wholeBoard(f)).hardSets;
     expect(muscleGroups.map((m) => [m.region, m.id])).toEqual([
       ["push", "chest"],
       ["push", "front-delts"],
@@ -445,7 +446,7 @@ describe("dashboard hard sets (spec #80; #83)", () => {
     /** @param {Workout[]} workouts */
     const band = async (...workouts) =>
       muscleGroup(
-        await (await withWorkouts(...workouts)).f.dashboard(),
+        await wholeBoard((await withWorkouts(...workouts)).f),
         "triceps",
       )?.band;
     // Triceps Pushdown works only the triceps; two weeks halve a total.
@@ -500,7 +501,7 @@ describe("workouts behind a mark (spec #80; #84)", () => {
     expect(behind.total).toBe(7.5);
     expect(behind.trainingWeeks).toBe(2); // Oct 19 and Oct 26 weeks
     expect(behind.perWeek).toBe(3.8); // 7.5 / 2, as the bar shows
-    expect(muscleGroup(await f.dashboard(), "chest")?.perWeek).toBe(3.8);
+    expect(muscleGroup(await wholeBoard(f), "chest")?.perWeek).toBe(3.8);
   });
 
   it("covers the range the mark was made in", async () => {
@@ -522,7 +523,7 @@ describe("workouts behind a mark (spec #80; #84)", () => {
 describe("dashboard calendar (spec #80; #86)", () => {
   /**
    * A day on the calendar card.
-   * @param {Awaited<ReturnType<ReturnType<typeof createForge>["dashboard"]>>} board
+   * @param {Awaited<ReturnType<typeof wholeBoard>>} board
    * @param {string} date
    */
   const day = (board, date) => board.calendar.days.find((d) => d.date === date);
@@ -539,7 +540,7 @@ describe("dashboard calendar (spec #80; #86)", () => {
         { ...set(0, 0), seconds: 1200 },
       ]),
     );
-    const board = await f.dashboard();
+    const board = await wholeBoard(f);
     expect(day(board, "2026-10-03")?.level).toBe(0); // no workout
     expect(day(board, "2026-10-01")?.level).toBe(1);
     expect(day(board, "2026-10-02")?.level).toBe(2);
@@ -555,7 +556,7 @@ describe("dashboard calendar (spec #80; #86)", () => {
     const { f } = await withWorkouts(
       past("bench", "2026-10-20", "bench-press", sets(4)),
     );
-    expect(day(await f.dashboard(), "2026-10-20")?.hardSets).toBe(4);
+    expect(day(await wholeBoard(f), "2026-10-20")?.hardSets).toBe(4);
   });
 
   it("adds up a day's two workouts", async () => {
@@ -569,7 +570,7 @@ describe("dashboard calendar (spec #80; #86)", () => {
       ),
       past("pm", "2026-10-20", "leg-press", sets(5)),
     );
-    expect(day(await f.dashboard(), "2026-10-20")).toMatchObject({
+    expect(day(await wholeBoard(f), "2026-10-20")).toMatchObject({
       level: 2,
       hardSets: 11,
       workoutIds: ["pm", "am"],
@@ -578,7 +579,7 @@ describe("dashboard calendar (spec #80; #86)", () => {
 
   it("has every day of the range, Monday first, the rest of this week to come", async () => {
     const { f } = await withWorkouts();
-    const { days } = (await f.dashboard()).calendar;
+    const { days } = (await wholeBoard(f)).calendar;
     expect(days).toHaveLength(84); // 12 weeks
     expect(days[0].date).toBe("2026-08-10"); // a Monday
     expect(days.at(-1)?.date).toBe("2026-11-01");
@@ -594,7 +595,7 @@ describe("dashboard calendar (spec #80; #86)", () => {
       past("c", "2026-10-20", "leg-press", sets(3), "2026-10-20T07:00:00.000Z"),
       inProgress(past("today", "2026-10-28", "bench-press", sets(3))),
     );
-    const { calendar } = await f.dashboard();
+    const { calendar } = await wholeBoard(f);
     expect(calendar.workouts).toBe(3);
     expect(calendar.trainingDays).toBe(2);
   });
@@ -623,7 +624,7 @@ describe("dashboard calendar (spec #80; #86)", () => {
 describe("dashboard tonnage (spec #80; #87)", () => {
   /**
    * The tonnage card's week starting on `monday`.
-   * @param {Awaited<ReturnType<ReturnType<typeof createForge>["dashboard"]>>} board
+   * @param {Awaited<ReturnType<typeof wholeBoard>>} board
    * @param {string} monday
    */
   const week = (board, monday) =>
@@ -649,7 +650,7 @@ describe("dashboard tonnage (spec #80; #87)", () => {
       ],
     });
     await f.addBodyWeight({ date: "2026-10-01", load: 180, unit: "lb" });
-    const board = await f.dashboard();
+    const board = await wholeBoard(f);
     expect(board.tonnage.unit).toBe("lb");
     expect(week(board, "2026-10-19")).toEqual({
       start: "2026-10-19",
@@ -666,7 +667,7 @@ describe("dashboard tonnage (spec #80; #87)", () => {
         { exerciseId: "assisted-dip", sets: [set(40, 10)] }, // left out
       ],
     });
-    expect(week(await f.dashboard(), "2026-10-19")?.tonnage).toBe(100);
+    expect(week(await wholeBoard(f), "2026-10-19")?.tonnage).toBe(100);
   });
 
   it("gives every week in one unit: the one most recently logged", async () => {
@@ -676,7 +677,7 @@ describe("dashboard tonnage (spec #80; #87)", () => {
         set(50, 10, { unit: "kg", loggedAt: "2026-10-20T18:30:00.000Z" }),
       ]), // 500 kg
     );
-    const board = await f.dashboard();
+    const board = await wholeBoard(f);
     expect(board.tonnage.unit).toBe("kg");
     expect(week(board, "2026-10-12")?.tonnage).toBe(454); // 1000 lb ≈ 453.6 kg
     expect(week(board, "2026-10-19")?.tonnage).toBe(500);
@@ -687,7 +688,7 @@ describe("dashboard tonnage (spec #80; #87)", () => {
       past("a", "2026-10-20", "bench-press", [set(100, 10), set(100, 9)]), // 1900
       past("b", "2026-10-22", "leg-press", [set(200, 10)]), // 2000
     );
-    const { weeks } = (await f.dashboard()).tonnage;
+    const { weeks } = (await wholeBoard(f)).tonnage;
     expect(weeks).toHaveLength(12);
     expect(weeks[0]).toEqual({ start: "2026-08-10", tonnage: 0, workouts: [] });
     const busy = weeks.find((w) => w.start === "2026-10-19");
@@ -725,7 +726,7 @@ describe("dashboard tonnage (spec #80; #87)", () => {
     await f.addBodyWeight({ date: "2026-10-01", load: 170, unit: "lb" });
     await f.addBodyWeight({ date: "2026-10-15", load: 80, unit: "kg" }); // ≈ 176.4 lb
     await f.addBodyWeight({ date: "2026-10-25", load: 200, unit: "lb" }); // after both
-    const board = await f.dashboard();
+    const board = await wholeBoard(f);
     expect(week(board, "2026-10-12")?.tonnage).toBe(1700); // 170 × 10
     expect(week(board, "2026-10-19")?.tonnage).toBe(1764); // 80 kg ≈ 176.37 lb × 10
   });
@@ -735,7 +736,7 @@ describe("dashboard tonnage (spec #80; #87)", () => {
       past("heavy assist", "2026-10-20", "assisted-dip", [set(200, 10)]),
     );
     await f.addBodyWeight({ date: "2026-10-01", load: 180, unit: "lb" });
-    expect(week(await f.dashboard(), "2026-10-19")?.tonnage).toBe(0);
+    expect(week(await wholeBoard(f), "2026-10-19")?.tonnage).toBe(0);
   });
 });
 
@@ -759,7 +760,7 @@ describe("dashboard region split (spec #80; #88)", () => {
 
   it("stacks each week's hard sets by region, in the fixed order", async () => {
     const { f } = await withWorkouts(week());
-    const oct19 = (await f.dashboard()).regionSplit.weeks.find(
+    const oct19 = (await wholeBoard(f)).regionSplit.weeks.find(
       (w) => w.start === "2026-10-19",
     );
     expect(oct19?.regions).toEqual([
@@ -772,7 +773,7 @@ describe("dashboard region split (spec #80; #88)", () => {
   });
 
   it("adds up to the week's hard sets by muscle group", async () => {
-    const board = await (await withWorkouts(week())).f.dashboard();
+    const board = await wholeBoard((await withWorkouts(week())).f);
     // One training week, so each muscle group's per-week number is its week.
     const byMuscleGroup = board.hardSets.muscleGroups.reduce(
       (n, m) => n + m.perWeek,
@@ -789,7 +790,7 @@ describe("dashboard region split (spec #80; #88)", () => {
       past("oct-20", "2026-10-20", "bench-press", sets(4)), // push 8
       past("oct-27", "2026-10-27", "triceps-pushdown", sets(3)), // push 3
     );
-    const { weeks } = (await f.dashboard()).regionSplit;
+    const { weeks } = (await wholeBoard(f)).regionSplit;
     const push = (/** @type {string} */ monday) =>
       weeks.find((w) => w.start === monday)?.regions[0].hardSets;
     expect(push("2026-10-19")).toBe(8);
@@ -798,7 +799,7 @@ describe("dashboard region split (spec #80; #88)", () => {
 
   it("has every week of the range, those with no workouts empty", async () => {
     const { f } = await withWorkouts(week());
-    const { weeks } = (await f.dashboard()).regionSplit;
+    const { weeks } = (await wholeBoard(f)).regionSplit;
     expect(weeks).toHaveLength(12);
     expect(weeks[0].start).toBe("2026-08-10");
     expect(weeks[0].total).toBe(0);
@@ -828,7 +829,7 @@ describe("dashboard region split (spec #80; #88)", () => {
 describe("dashboard record timeline (spec #80; #89)", () => {
   /**
    * The timeline's rows, briefly: date, exercise, set, kinds beaten.
-   * @param {Awaited<ReturnType<ReturnType<typeof createForge>["dashboard"]>>} board
+   * @param {Awaited<ReturnType<typeof wholeBoard>>} board
    */
   const rows = (board) =>
     board.records.map((r) => [
@@ -848,7 +849,7 @@ describe("dashboard record timeline (spec #80; #89)", () => {
         set(140, 9), // e1RM 182 beats 180; 9 reps at 140 beats 8
       ]),
     );
-    expect(rows(await f.dashboard())).toEqual([
+    expect(rows(await wholeBoard(f))).toEqual([
       ["2026-09-15", "bench-press", "140x9", ["e1rm", "reps"]],
       ["2026-09-08", "bench-press", "140x8", ["heaviest"]],
     ]);
@@ -881,7 +882,7 @@ describe("dashboard record timeline (spec #80; #89)", () => {
     }
     expect(celebrated).toEqual([["heaviest"], ["e1rm", "reps"], []]);
     await f.finishWorkout(today.id);
-    expect(rows(await f.dashboard())).toEqual([
+    expect(rows(await wholeBoard(f))).toEqual([
       ["2026-10-28", "bench-press", "140x8", ["heaviest"]],
       ["2026-10-28", "bench-press", "140x9", ["e1rm", "reps"]],
     ]);
@@ -897,7 +898,7 @@ describe("dashboard record timeline (spec #80; #89)", () => {
       { workoutId: "sep-8", exerciseId: "bench-press", index: 0 },
       { load: 130, reps: 8 },
     );
-    expect(rows(await f.dashboard())).toEqual([
+    expect(rows(await wholeBoard(f))).toEqual([
       ["2026-09-15", "bench-press", "140x8", ["heaviest"]],
       ["2026-09-15", "bench-press", "140x9", ["e1rm", "reps"]],
     ]);
@@ -918,7 +919,7 @@ describe("dashboard record timeline (spec #80; #89)", () => {
     expect(await f.recordsSetBy(w, "bench-press")).toEqual([]);
     await f.finishWorkout(back.id);
     // Oct 1 now follows it: heavier (140 > 135), but no better e1RM (177 < 180).
-    expect(rows(await f.dashboard())).toEqual([
+    expect(rows(await wholeBoard(f))).toEqual([
       ["2026-10-01", "bench-press", "140x8", ["heaviest"]],
     ]);
   });
@@ -929,7 +930,7 @@ describe("dashboard record timeline (spec #80; #89)", () => {
       past("jun-8", "2026-06-08", "bench-press", [set(140, 10)]), // before Aug 10
       past("oct-1", "2026-10-01", "bench-press", [set(145, 10)]),
     );
-    const { records } = await f.dashboard();
+    const { records } = await wholeBoard(f);
     expect(records.map((r) => [r.workoutId, r.name])).toEqual([
       ["oct-1", "Bench Press"],
     ]);
@@ -942,7 +943,7 @@ describe("dashboard record timeline (spec #80; #89)", () => {
       past("w2", "2026-10-13", "incline-db-press", [set(50, 10)]),
       past("w3", "2026-10-20", "incline-db-press", [set(50, 10), set(50, 10)]),
     );
-    expect((await f.dashboard()).records).toEqual([]);
+    expect((await wholeBoard(f)).records).toEqual([]);
     const w3 = await f.getWorkout("w3");
     if (!w3) throw new Error("no w3");
     expect(await f.recordsSetBy(w3, "incline-db-press")).toEqual([]);
@@ -961,7 +962,7 @@ describe("dashboard body heat map (spec #80; #85)", () => {
         past("legs", "2026-10-21", "leg-press", sets(1)),
         past("legs2", "2026-10-28", "leg-press", sets(1)),
       ].filter((w) => w.entries[0].sets.length > 0);
-      const board = await (await withWorkouts(...workouts)).f.dashboard();
+      const board = await wholeBoard((await withWorkouts(...workouts)).f);
       return muscleGroup(board, "triceps")?.level;
     };
     expect(await level(0)).toBe(0); // 0

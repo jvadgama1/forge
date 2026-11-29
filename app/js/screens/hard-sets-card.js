@@ -11,9 +11,9 @@ import { REGIONS } from "../core/muscle-groups.js";
 import { markId } from "./mark.js";
 import { setCount } from "./screen.js";
 
-/** @import { Forge } from "../core/forge.js" */
+/** @import { BoardCards } from "../core/forge.js" */
 /** @import { RangeId } from "../core/dashboard.js" */
-/** @typedef {Awaited<ReturnType<Forge["dashboard"]>>["hardSets"]} HardSets */
+/** @typedef {BoardCards["hardSets"]} HardSets */
 /** @typedef {HardSets["muscleGroups"][number]["band"]} Band */
 
 /** @type {Record<Band, string>} */

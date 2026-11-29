@@ -32,7 +32,7 @@ export const forge = createForge({
 });
 ```
 
-Each query script starts `import { data, forge } from "./load.mjs";` and prints only what it needs: Claude Code cuts tool output at about 30,000 characters, so page through long lists. `forge` answers as the app does, for example `await forge.records(exerciseId)`, `await forge.history(exerciseId)` and `await forge.dashboard()` (the Stats board for the range last chosen); its methods are documented in the checkout's `app/js/core/forge.js`.
+Each query script starts `import { data, forge } from "./load.mjs";` and prints only what it needs: Claude Code cuts tool output at about 30,000 characters, so page through long lists. `forge` answers as the app does, for example `await forge.records(exerciseId)`, `await forge.history(exerciseId)` and `await forge.dashboardInParts()` (the Stats board for the range last chosen: the range and e1RM card, and `await rest()` for the other cards); its methods are documented in the checkout's `app/js/core/forge.js`.
 
 ## The export
 

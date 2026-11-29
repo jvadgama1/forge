@@ -9,8 +9,8 @@ import { chartRoot, explore, heatLegend, svg } from "./chart.js";
 import { openMark } from "./mark.js";
 import { countOf, monthDay } from "./screen.js";
 
-/** @import { Forge } from "../core/forge.js" */
-/** @typedef {Awaited<ReturnType<Forge["dashboard"]>>["calendar"]} Calendar */
+/** @import { BoardCards } from "../core/forge.js" */
+/** @typedef {BoardCards["calendar"]} Calendar */
 /** @typedef {Calendar["days"][number]} Day */
 
 // The phone's width for the grid, and the largest a day's square grows, so
