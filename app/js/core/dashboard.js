@@ -10,7 +10,12 @@
 // two agree by construction.
 
 import { TYPE_RULES } from "./exercise-types.js";
-import { MUSCLE_GROUPS, REGIONS, muscleGroup } from "./muscle-groups.js";
+import {
+  MUSCLE_GROUPS,
+  REGIONS,
+  muscleGroup,
+  region as regionOf,
+} from "./muscle-groups.js";
 import { fromKg, inKg, plusBody } from "./units.js";
 
 /** @import { Exercise, Load, MuscleGroup, Region, Workout, WorkoutSet } from "./types.js" */
@@ -19,8 +24,8 @@ import { fromKg, inKg, plusBody } from "./units.js";
 
 /**
  * A mark on the board that stands for several workouts (#84): a muscle
- * group's hard-sets bar, in the range it was drawn for, or a calendar day
- * (#86).
+ * group's hard-sets bar, in the range it was drawn for, a calendar day
+ * (#86), a week's tonnage bar (#87) or a region's part of a week (#88).
  * @typedef {{ kind: "hard-sets", muscleGroup: MuscleGroup, range: RangeId }
  *   | { kind: "day", date: string }
  *   | { kind: "tonnage", week: string }
@@ -49,6 +54,7 @@ import { fromKg, inKg, plusBody } from "./units.js";
 /**
  * A kind of mark, described once (spec #209).
  * @template {Mark} M
+ * @template {object} [About={}]
  * @typedef {object} MarkKind
  * @property {(inputs: BoardInputs) => M[]} marks the marks it draws over
  *   the board's range, in its card's order
@@ -58,9 +64,43 @@ import { fromKg, inKg, plusBody } from "./units.js";
  *   a workout's share of the mark
  * @property {boolean} leavesOutZero whether the list behind a mark leaves
  *   out a workout whose share is 0
+ * @property {(mark: M, held: Workout[], total: number, inputs: BoardInputs) => About} [about]
+ *   what else the list behind a mark gives, beside its shares and total
  */
 
 /** @typedef {Extract<Mark, { kind: "hard-sets" }>} HardSetsMark */
+/** @typedef {Extract<Mark, { kind: "day" }>} DayMark */
+/** @typedef {Extract<Mark, { kind: "tonnage" }>} TonnageMark */
+/** @typedef {Extract<Mark, { kind: "region" }>} RegionMark */
+
+/**
+ * What the list behind a muscle group's bar gives beside its shares: the
+ * range it was drawn in, and its total over that range's training weeks,
+ * which is the bar's number.
+ * @typedef {{ range: Range, trainingWeeks: number, perWeek: number }} HardSetsAbout
+ */
+
+/**
+ * What the list behind a week's tonnage bar gives beside its shares: the
+ * board's one display unit.
+ * @typedef {{ unit: Load["unit"] }} TonnageAbout
+ */
+
+/**
+ * One workout's share of a mark, as the list behind the mark gives it.
+ * @typedef {{ workoutId: string, date: string, gymId: string, value: number }} Share
+ */
+
+/**
+ * The list behind a mark (#84): its shares, newest first, their total, and
+ * what else its kind gives.
+ * @typedef {{ workouts: Share[], total: number } & (
+ *   | ({ kind: "hard-sets" } & HardSetsAbout)
+ *   | { kind: "day" }
+ *   | ({ kind: "tonnage" } & TonnageAbout)
+ *   | { kind: "region" }
+ * )} Behind
+ */
 
 /** @type {Record<RangeId, number>} */
 const WEEKS = { "4w": 4, "12w": 12, "1y": 52 };
@@ -190,9 +230,14 @@ export const boardInputs = (read) => ({
 
 /**
  * The kinds of mark that open the workouts behind them, each described
- * once (spec #209). #212 moves the calendar day, the week's tonnage and
- * the region's part of a week here.
- * @type {{ "hard-sets": MarkKind<HardSetsMark> }}
+ * once (spec #209). A new kind is one entry here, its card below, and its
+ * wording in the screen that lists the workouts behind a mark.
+ * @type {{
+ *   "hard-sets": MarkKind<HardSetsMark, HardSetsAbout>,
+ *   day: MarkKind<DayMark>,
+ *   tonnage: MarkKind<TonnageMark, TonnageAbout>,
+ *   region: MarkKind<RegionMark>,
+ * }}
  */
 const MARK_KINDS = {
   // A muscle group's bar (#84; spec #80, Rules: Hard sets): its workouts
@@ -211,17 +256,75 @@ const MARK_KINDS = {
     share: (workout, mark, { exerciseOf }) =>
       hardSetsIn(workout, exerciseOf).get(mark.muscleGroup) ?? 0,
     leavesOutZero: true,
+    about: (mark, held, total, { today }) => {
+      const trainingWeeks = trainingWeeksOf(held);
+      return {
+        range: rangeFor(mark.range, today),
+        trainingWeeks,
+        perWeek: perWeekOf(total, trainingWeeks),
+      };
+    },
+  },
+  // A calendar day (#86; spec #80, Rules: Calendar levels): its workouts
+  // are the finished ones dated that day, and each one's share is its hard
+  // sets, each set counted once whatever muscle groups it works. Every one
+  // is listed, so a cardio-only workout shows with 0.
+  day: {
+    marks: ({ range }) => datesOf(range).map((date) => ({ kind: "day", date })),
+    holds: (mark, { finished }) => finished.filter((w) => w.date === mark.date),
+    share: (workout, _mark, { exerciseOf }) =>
+      hardSetCount(workout, exerciseOf),
+    leavesOutZero: false,
+  },
+  // A week's tonnage bar (#87; spec #80, Rules: Tonnage): its workouts are
+  // the finished ones dated that week, and each one's share is its tonnage
+  // in the board's display unit, whole. Every one is listed.
+  tonnage: {
+    marks: ({ range }) =>
+      mondaysOf(range).map((week) => ({ kind: "tonnage", week })),
+    holds: heldInWeek,
+    share: (workout, _mark, { exerciseOf, bodyWeightOn, unit }) =>
+      tonnageOf(workout, exerciseOf, bodyWeightOn, unit),
+    leavesOutZero: false,
+    about: (_mark, _held, _total, { unit }) => ({ unit }),
+  },
+  // A region's part of a week (#88; spec #80, Rules: Region split): every
+  // week of the range by region, in the fixed order Push, Pull, Legs,
+  // Core. Its workouts are the finished ones dated that week, and each
+  // one's share is its hard sets in the region. A workout with none isn't
+  // listed.
+  region: {
+    marks: ({ range }) =>
+      mondaysOf(range).flatMap((week) =>
+        REGIONS.map(({ id }) => ({ kind: "region", region: id, week })),
+      ),
+    holds: heldInWeek,
+    share: (workout, mark, { exerciseOf }) =>
+      regionHardSets(workout, exerciseOf).get(mark.region) ?? 0,
+    leavesOutZero: true,
   },
 };
+
+/**
+ * A mark's entry in the mark-kind table. The table pairs each kind with
+ * its own mark's type, which a lookup by `mark.kind` can't show the type
+ * checker.
+ * @param {Mark} mark
+ * @returns {MarkKind<Mark, object>}
+ */
+const kindOf = (mark) =>
+  /** @type {MarkKind<Mark, object>} */ (MARK_KINDS[mark.kind]);
 
 /**
  * The shares behind a mark: each workout it holds with its share of it,
  * newest first, those with none left out if its kind says so.
  * @template {Mark} M
- * @param {MarkKind<M>} kind
+ * @template {object} A
+ * @param {MarkKind<M, A>} kind
  * @param {M} mark
  * @param {Workout[]} held the workouts the mark holds
  * @param {BoardInputs} inputs
+ * @returns {Share[]}
  */
 function sharesOf(kind, mark, held, inputs) {
   const each = held.map((w) => ({
@@ -232,6 +335,18 @@ function sharesOf(kind, mark, held, inputs) {
   }));
   return kind.leavesOutZero ? each.filter((w) => w.value > 0) : each;
 }
+
+/**
+ * A mark's shares from the workouts it holds: what its card totals and
+ * the list behind it gives.
+ * @template {Mark} M
+ * @template {object} A
+ * @param {MarkKind<M, A>} kind
+ * @param {M} mark
+ * @param {BoardInputs} inputs
+ */
+const sharesBehind = (kind, mark, inputs) =>
+  sharesOf(kind, mark, kind.holds(mark, inputs), inputs);
 
 /**
  * A mark's total: the sum of its shares.
@@ -273,24 +388,88 @@ function hardSetsCard(inputs) {
 }
 
 /**
- * The workouts behind a muscle group's bar (#84; spec #80, story 52), over
- * the range it was drawn in: its shares, their total, and that over the
- * training weeks, which is the bar's number.
- * @param {HardSetsMark} mark
+ * The calendar card (#86; spec #80, Rules: Calendar levels): every day of
+ * the range, Monday first, shaded by its total. A day with a workout is
+ * level 1 at least, so a cardio-only day still shows as trained; days
+ * after today are still to come.
  * @param {BoardInputs} inputs
  */
-function hardSetsBehind(mark, inputs) {
-  const kind = MARK_KINDS["hard-sets"];
-  const held = kind.holds(mark, inputs);
-  const workouts = sharesOf(kind, mark, held, inputs);
-  const total = totalOf(workouts);
-  const trainingWeeks = trainingWeeksOf(held);
+function calendarCard(inputs) {
+  const kind = MARK_KINDS.day;
+  const days = kind.marks(inputs).map((mark) => {
+    const shares = sharesBehind(kind, mark, inputs);
+    const hardSets = totalOf(shares);
+    return {
+      date: mark.date,
+      level: shares.length === 0 ? 0 : levelOf(hardSets),
+      hardSets,
+      workoutIds: shares.map((s) => s.workoutId),
+      future: mark.date > inputs.today,
+    };
+  });
   return {
-    range: rangeFor(mark.range, inputs.today),
-    workouts,
-    total,
-    trainingWeeks,
-    perWeek: perWeekOf(total, trainingWeeks),
+    workouts: inputs.finished.filter(countsIn(inputs.range)).length,
+    trainingDays: days.filter((d) => d.workoutIds.length > 0).length,
+    days,
+  };
+}
+
+/**
+ * The tonnage card (#87; spec #80, stories 36–41): every week of the
+ * range, Monday first, with its total and each of its workouts' share.
+ * @param {BoardInputs} inputs
+ */
+function tonnageCard(inputs) {
+  const kind = MARK_KINDS.tonnage;
+  return {
+    unit: inputs.unit,
+    weeks: kind.marks(inputs).map((mark) => {
+      const shares = sharesBehind(kind, mark, inputs);
+      return {
+        start: mark.week,
+        tonnage: totalOf(shares),
+        workouts: shares.map(({ workoutId, date, value }) => ({
+          workoutId,
+          date,
+          tonnage: value,
+        })),
+      };
+    }),
+  };
+}
+
+/**
+ * The region split card (#88; spec #80, stories 42–44): every week of the
+ * range, Monday first, stacked by its regions' parts; a week with no
+ * workouts is present and empty.
+ * @param {BoardInputs} inputs
+ */
+function regionSplitCard(inputs) {
+  const kind = MARK_KINDS.region;
+  const parts = kind.marks(inputs).map((mark) => {
+    const shares = sharesBehind(kind, mark, inputs);
+    return {
+      week: mark.week,
+      part: {
+        id: mark.region,
+        label: regionOf(mark.region).label,
+        hardSets: totalOf(shares),
+        // The workouts that gave them, so the part opens them (#84).
+        workoutIds: shares.map((s) => s.workoutId),
+      },
+    };
+  });
+  return {
+    weeks: mondaysOf(inputs.range).map((start) => {
+      const regions = parts
+        .filter(({ week }) => week === start)
+        .map(({ part }) => part);
+      return {
+        start,
+        regions,
+        total: regions.reduce((n, r) => n + r.hardSets, 0),
+      };
+    }),
   };
 }
 
@@ -300,92 +479,48 @@ function hardSetsBehind(mark, inputs) {
  * @param {BoardInputs} inputs
  */
 export function boardCards(inputs) {
-  const { exerciseOf, bodyWeightOn, range, today, unit } = inputs;
-  const counted = inputs.finished.filter(countsIn(range));
   return {
     hardSets: hardSetsCard(inputs),
-    calendar: calendarCard(counted, exerciseOf, range, today),
-    tonnage: tonnageCard(counted, exerciseOf, bodyWeightOn, range, unit),
-    regionSplit: regionSplitCard(counted, exerciseOf, range),
+    calendar: calendarCard(inputs),
+    tonnage: tonnageCard(inputs),
+    regionSplit: regionSplitCard(inputs),
   };
 }
 
 /**
  * The workouts behind a mark on the board (#84; spec #80, stories 51–52),
- * newest first, each with its share; a muscle group's bar over the range
- * it was drawn in, so a reloaded list stays the same.
+ * newest first, each with its share, and what else its kind gives; a
+ * muscle group's bar over the range it was drawn in, so a reloaded list
+ * stays the same.
  * @param {Mark} mark
  * @param {BoardInputs} inputs
+ * @returns {Behind}
  */
 export function listBehind(mark, inputs) {
-  const { finished, exerciseOf } = inputs;
-  if (mark.kind === "region") {
-    const week = finished.filter((w) => inWeek(w.date, mark.week));
-    return { kind: mark.kind, ...regionBehind(week, exerciseOf, mark.region) };
-  }
-  if (mark.kind === "tonnage") {
-    const week = finished.filter((w) => inWeek(w.date, mark.week));
-    return {
-      kind: mark.kind,
-      ...tonnageBehind(week, exerciseOf, inputs.bodyWeightOn, inputs.unit),
-    };
-  }
-  if (mark.kind === "day") {
-    const day = finished.filter((w) => w.date === mark.date);
-    return { kind: mark.kind, ...dayBehind(day, exerciseOf) };
-  }
-  // A muscle group's bar, the one kind in the mark-kind table so far.
-  return { kind: mark.kind, ...hardSetsBehind(mark, inputs) };
+  const kind = kindOf(mark);
+  const held = kind.holds(mark, inputs);
+  const workouts = sharesOf(kind, mark, held, inputs);
+  const total = totalOf(workouts);
+  // Its kind's `about` matches `mark.kind`, which the lookup can't show.
+  return /** @type {Behind} */ ({
+    kind: mark.kind,
+    workouts,
+    total,
+    ...kind.about?.(mark, held, total, inputs),
+  });
 }
 
 /**
- * The calendar card (#86; spec #80, Rules: Calendar levels): every day of
- * the range, Monday first, shaded by its hard sets across its workouts. A
- * day with a workout is level 1 at least, so a cardio-only day still shows
- * as trained; days after today are still to come.
- * @param {Workout[]} workouts the counted ones, newest first
- * @param {(exerciseId: string) => Exercise | undefined} exerciseOf
- * @param {Range} range
- * @param {string} today YYYY-MM-DD
+ * The finished workouts dated in a mark's week, newest first. Only a
+ * Monday starts a week, so a week named by another day holds none.
+ * @param {{ week: string }} mark
+ * @param {BoardInputs} inputs
  */
-function calendarCard(workouts, exerciseOf, range, today) {
-  /** @type {Map<string, Workout[]>} */
-  const byDate = new Map();
-  for (const w of workouts)
-    byDate.set(w.date, [...(byDate.get(w.date) ?? []), w]);
-  const days = [];
-  for (let day = dayNumber(range.from); day <= dayNumber(range.to); day++) {
-    const date = dateOf(day);
-    const dayWorkouts = byDate.get(date) ?? [];
-    const hardSets = dayWorkouts.reduce(
-      (n, w) => n + hardSetCount(w, exerciseOf),
-      0,
-    );
-    days.push({
-      date,
-      level: dayWorkouts.length === 0 ? 0 : levelOf(hardSets),
-      hardSets,
-      workoutIds: dayWorkouts.map((w) => w.id),
-      future: date > today,
-    });
-  }
-  return { workouts: workouts.length, trainingDays: byDate.size, days };
-}
-
-/**
- * The workouts behind a calendar day (#86), newest first, each with its
- * hard sets.
- * @param {Workout[]} workouts the day's finished ones, newest first
- * @param {(exerciseId: string) => Exercise | undefined} exerciseOf
- */
-function dayBehind(workouts, exerciseOf) {
-  const each = workouts.map((w) => ({
-    workoutId: w.id,
-    date: w.date,
-    gymId: w.gymId,
-    value: hardSetCount(w, exerciseOf),
-  }));
-  return { workouts: each, total: each.reduce((n, w) => n + w.value, 0) };
+function heldInWeek({ week }, { finished }) {
+  // A date the calendar doesn't have (a hand-typed link) is no Monday.
+  if (Number.isNaN(dayNumber(week)) || mondayOf(week) !== week) return [];
+  const next = dateOf(dayNumber(week) + 7);
+  return finished.filter((w) => w.date >= week && w.date < next);
 }
 
 // The hard sets a day needs for each level above 1 on the calendar (spec
@@ -473,11 +608,15 @@ function mondaysOf(range) {
 }
 
 /**
- * Whether a date falls in the week starting on `monday`.
- * @param {string} date YYYY-MM-DD
- * @param {string} monday YYYY-MM-DD
+ * Every date of the range, oldest first.
+ * @param {Range} range
  */
-const inWeek = (date, monday) => mondayOf(date) === monday;
+function datesOf(range) {
+  const dates = [];
+  for (let day = dayNumber(range.from); day <= dayNumber(range.to); day++)
+    dates.push(dateOf(day));
+  return dates;
+}
 
 /**
  * The unit tonnage is given in (spec #80, Rules: Tonnage): that of the most
@@ -537,52 +676,6 @@ const tonnageOf = (workout, exerciseOf, bodyWeightOn, unit) =>
   Math.round(fromKg(tonnageKg(workout, exerciseOf, bodyWeightOn), unit));
 
 /**
- * The tonnage card (#87; spec #80, stories 36–41): every week of the
- * range, Monday first, with each of its workouts' tonnage.
- * @param {Workout[]} workouts the counted ones, newest first
- * @param {(exerciseId: string) => Exercise | undefined} exerciseOf
- * @param {(date: string) => Load | undefined} bodyWeightOn
- * @param {Range} range
- * @param {Load["unit"]} unit
- */
-function tonnageCard(workouts, exerciseOf, bodyWeightOn, range, unit) {
-  const weeks = [];
-  for (const start of mondaysOf(range)) {
-    const each = workouts
-      .filter((w) => inWeek(w.date, start))
-      .map((w) => ({
-        workoutId: w.id,
-        date: w.date,
-        tonnage: tonnageOf(w, exerciseOf, bodyWeightOn, unit),
-      }));
-    weeks.push({
-      start,
-      tonnage: each.reduce((n, w) => n + w.tonnage, 0),
-      workouts: each,
-    });
-  }
-  return { unit, weeks };
-}
-
-/**
- * The workouts behind a week's tonnage bar (#87), newest first, each with
- * its tonnage.
- * @param {Workout[]} workouts the week's finished ones, newest first
- * @param {(exerciseId: string) => Exercise | undefined} exerciseOf
- * @param {(date: string) => Load | undefined} bodyWeightOn
- * @param {Load["unit"]} unit
- */
-function tonnageBehind(workouts, exerciseOf, bodyWeightOn, unit) {
-  const each = workouts.map((w) => ({
-    workoutId: w.id,
-    date: w.date,
-    gymId: w.gymId,
-    value: tonnageOf(w, exerciseOf, bodyWeightOn, unit),
-  }));
-  return { unit, workouts: each, total: each.reduce((n, w) => n + w.value, 0) };
-}
-
-/**
  * One workout's hard sets by region: its muscle groups' hard sets, each
  * counted toward the region it's in (spec #80, Rules: Region split).
  * @param {Workout} workout
@@ -596,61 +689,6 @@ function regionHardSets(workout, exerciseOf) {
     byRegion.set(region, (byRegion.get(region) ?? 0) + n);
   }
   return byRegion;
-}
-
-/**
- * The region split card (#88; spec #80, stories 42–44): every week of the
- * range, Monday first, with its hard sets by region in the fixed order
- * Push, Pull, Legs, Core; a week with no workouts is present and empty.
- * @param {Workout[]} workouts the counted ones, newest first
- * @param {(exerciseId: string) => Exercise | undefined} exerciseOf
- * @param {Range} range
- */
-function regionSplitCard(workouts, exerciseOf, range) {
-  const weeks = [];
-  for (const start of mondaysOf(range)) {
-    const weekWorkouts = workouts.filter((w) => inWeek(w.date, start));
-    const each = weekWorkouts.map((w) => ({
-      id: w.id,
-      byRegion: regionHardSets(w, exerciseOf),
-    }));
-    // Each region's hard sets, and the workouts that gave them, so its part
-    // of the bar opens them (#84).
-    const regions = REGIONS.map(({ id, label }) => {
-      const giving = each.filter((w) => (w.byRegion.get(id) ?? 0) > 0);
-      return {
-        id,
-        label,
-        hardSets: giving.reduce((n, w) => n + (w.byRegion.get(id) ?? 0), 0),
-        workoutIds: giving.map((w) => w.id),
-      };
-    });
-    weeks.push({
-      start,
-      regions,
-      total: regions.reduce((n, r) => n + r.hardSets, 0),
-    });
-  }
-  return { weeks };
-}
-
-/**
- * The workouts behind a region's part of a week (#88), newest first, each
- * with its hard sets in that region; those with none are left out.
- * @param {Workout[]} workouts the week's finished ones, newest first
- * @param {(exerciseId: string) => Exercise | undefined} exerciseOf
- * @param {Region} region
- */
-function regionBehind(workouts, exerciseOf, region) {
-  const each = workouts
-    .map((w) => ({
-      workoutId: w.id,
-      date: w.date,
-      gymId: w.gymId,
-      value: regionHardSets(w, exerciseOf).get(region) ?? 0,
-    }))
-    .filter((w) => w.value > 0);
-  return { workouts: each, total: each.reduce((n, w) => n + w.value, 0) };
 }
 
 /**
