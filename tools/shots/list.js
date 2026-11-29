@@ -1972,6 +1972,14 @@ export const SHOTS = [
     route: "/stats/hard-sets:chest:12w",
     seed: STATS,
   },
+  {
+    // A mark link that names nothing on the board: an impossible date
+    // (#213).
+    name: "stats-mark-unknown",
+    as: "owner",
+    route: "/stats/day:2026-13-45",
+    seed: STATS,
+  },
   desktop("desktop-stats-mark", "/stats/hard-sets:chest:12w", STATS),
   desktop(
     "desktop-stats-mark-workout",
