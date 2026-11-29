@@ -142,7 +142,6 @@ export function logView({ forge, id: asked }) {
           if (chosen !== undefined) gymId = chosen;
         },
       }),
-      ...when.nodes,
       ...routines,
       ...(routines.length
         ? [h("p", { class: "label section" }, "Freestyle")]
@@ -158,12 +157,19 @@ export function logView({ forge, id: asked }) {
         h("span", { "aria-hidden": "true" }, "→"),
       ),
       status,
+      // Rarely used, so below the starts and out of their way (#207).
       h(
-        "a",
-        { class: "chip past-link", href: "#/workouts" },
-        "Workouts",
-        h("span", { "aria-hidden": "true" }, "→"),
+        "div",
+        { class: "past-row" },
+        h(
+          "a",
+          { class: "chip past-link", href: "#/workouts" },
+          "Workouts",
+          h("span", { "aria-hidden": "true" }, "→"),
+        ),
+        when.chip,
       ),
+      when.field,
       ...(autoFinished ? [autoFinished] : []),
     );
   }
@@ -171,12 +177,13 @@ export function logView({ forge, id: asked }) {
   /**
    * "Earlier date": a chip that opens a date field, for logging a workout
    * afterwards with its real date (#20; spec #3, story 55). Today unless
-   * it's on.
+   * it's on. The chip sits beside Workouts and the field opens under them
+   * (#207).
    */
   function pastDate() {
     const today = forge.today();
     const field = h("input", {
-      class: "search",
+      class: "search past-date",
       type: "date",
       max: today,
       value: today,
@@ -197,7 +204,8 @@ export function logView({ forge, id: asked }) {
       "Earlier date",
     );
     return {
-      nodes: [h("div", { class: "past-date" }, chip), field],
+      chip,
+      field,
       /** The date to start on, or none for today. */
       date: () =>
         field.hidden || field.value === today ? undefined : field.value,

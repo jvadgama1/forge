@@ -1542,15 +1542,23 @@ select.small-number {
   width: 72px;
 }
 
+/* Workouts and Earlier date (#207): one row below the starts, the date
+   field opening under it. */
+.past-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 18px;
+}
+
 .past-date {
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 .past-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 18px;
   text-decoration: none;
 }
 
