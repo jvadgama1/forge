@@ -122,6 +122,20 @@ The heaviest single rep a set implies, estimated from its load and reps.
 A best-ever result for an exercise (heaviest load, best e1RM, most reps at a load). For a bodyweight exercise the heaviest load and e1RM count the body weight on the day; for an assisted one the load record is the least assist and there is no e1RM. Timed holds and cardio have none.
 _Avoid_: PR (collides with "pull request" in this project's process vocabulary)
 
+## Stats board
+
+**Stats board**:
+The screen of cards that shows training over a range of whole weeks: 4 weeks, 12 weeks or a year.
+_Avoid_: Stats page
+
+**Mark**:
+Something drawn on the Stats board that stands for several workouts and opens the list of them: a muscle group's hard-sets bar, a calendar day, a week's tonnage bar, or a region's part of a week. An e1RM point or a record row opens a single workout, so it isn't a mark.
+_Avoid_: Data point, cell
+
+**Share** (of a mark):
+What one workout gives a mark: its hard sets for the muscle group, its hard sets that day, its tonnage that week, or its hard sets in the region. A mark's total is the sum of its workouts' shares, and the list behind a mark shows each one.
+_Avoid_: Contribution
+
 ## The app
 
 **App version**:
