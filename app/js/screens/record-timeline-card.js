@@ -8,8 +8,8 @@ import { pointHref } from "./mark.js";
 import { recordName, setText } from "./measure.js";
 import { countOf, listDate } from "./screen.js";
 
-/** @import { Forge } from "../core/forge.js" */
-/** @typedef {Awaited<ReturnType<Forge["dashboard"]>>["records"]} Records */
+/** @import { BoardCards } from "../core/forge.js" */
+/** @typedef {BoardCards["records"]} Records */
 
 // Rows shown before "Show all", so a year of records doesn't bury the
 // cards below.

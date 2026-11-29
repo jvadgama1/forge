@@ -14,9 +14,9 @@ import {
 import { openMark } from "./mark.js";
 import { countOf, monthDay, thousands, tonnageText } from "./screen.js";
 
-/** @import { Forge } from "../core/forge.js" */
+/** @import { BoardCards } from "../core/forge.js" */
 /** @import { Frame } from "./chart.js" */
-/** @typedef {Awaited<ReturnType<Forge["dashboard"]>>["tonnage"]} Tonnage */
+/** @typedef {BoardCards["tonnage"]} Tonnage */
 /** @typedef {Tonnage["weeks"][number]} Week */
 
 // Room on the left for a tick like "15,000".

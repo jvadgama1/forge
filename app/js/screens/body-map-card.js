@@ -12,10 +12,10 @@ import { chartRoot, explore, heatLegend, svg } from "./chart.js";
 import { markId } from "./mark.js";
 import { setCount } from "./screen.js";
 
-/** @import { Forge } from "../core/forge.js" */
+/** @import { BoardCards } from "../core/forge.js" */
 /** @import { RangeId } from "../core/dashboard.js" */
 /** @import { Shape } from "./body-figures.js" */
-/** @typedef {Awaited<ReturnType<Forge["dashboard"]>>["hardSets"]} HardSets */
+/** @typedef {BoardCards["hardSets"]} HardSets */
 
 // Two figures side by side, their names beneath.
 const FRAME = {

@@ -23,6 +23,12 @@ import {
 /** @typedef {ReturnType<typeof createForge>} Forge */
 
 /**
+ * The Stats board's cards after the e1RM card, as `dashboardInParts`'s
+ * `rest()` gives them (#131).
+ * @typedef {Awaited<ReturnType<Awaited<ReturnType<Forge["dashboardInParts"]>>["rest"]>>} BoardCards
+ */
+
+/**
  * Each workout's best e1RM for an exercise, oldest first, in one unit.
  * @typedef {{ unit: Load["unit"], points: { workoutId: string, date: string, value: number }[] }} E1rmTrend
  */
@@ -1443,22 +1449,13 @@ export function createForge({
 
     /**
      * Everything the Stats board draws (spec #80), for the range last
-     * chosen.
-     */
-    async dashboard() {
-      // One read of the workouts for the whole board, so opening Stats
-      // costs one Firestore query however many exercises there are.
-      const board = await boardInputs();
-      return { ...(await boardFirst(board)), ...(await boardRest(board)) };
-    },
-
-    /**
-     * The Stats board as `dashboard` has it, in two parts from the same one
-     * read (#131): the range and the e1RM card at once, and `rest()` for
-     * the slower cards, summed only when asked, so Stats can draw the
-     * first card before them.
+     * chosen, in two parts from the same one read (#131): the range and
+     * the e1RM card at once, and `rest()` for the slower cards, summed only
+     * when asked, so Stats can draw the first card before them.
      */
     async dashboardInParts() {
+      // One read of the workouts for the whole board, so opening Stats
+      // costs one Firestore query however many exercises there are.
       const board = await boardInputs();
       return { ...(await boardFirst(board)), rest: () => boardRest(board) };
     },
