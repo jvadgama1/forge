@@ -269,3 +269,16 @@ describe("curl-bar exercises added for the work gym (#142)", () => {
       expect(SEED_LIBRARY.find((e) => e.id === exercise.id)).toEqual(exercise);
   });
 });
+
+describe("walk added from the maintainer's feedback (#218)", () => {
+  it("is the last exercise in the library, tagged like Outdoor Run", () => {
+    expect(SEED_LIBRARY.at(-1)).toEqual({
+      id: "outdoor-walk",
+      name: "Outdoor Walk",
+      type: "cardio",
+      primary: ["quads"],
+      secondary: ["hamstrings", "calves"],
+      body: "lower",
+    });
+  });
+});
