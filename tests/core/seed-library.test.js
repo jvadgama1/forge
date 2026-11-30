@@ -269,3 +269,24 @@ describe("curl-bar exercises added for the work gym (#142)", () => {
       expect(SEED_LIBRARY.find((e) => e.id === exercise.id)).toEqual(exercise);
   });
 });
+
+describe("walk added from the maintainer's feedback (#218)", () => {
+  it("is in the library, tagged like Outdoor Run", () => {
+    expect(SEED_LIBRARY.find((e) => e.id === "outdoor-walk")).toEqual({
+      id: "outdoor-walk",
+      name: "Outdoor Walk",
+      type: "cardio",
+      primary: ["quads"],
+      secondary: ["hamstrings", "calves"],
+      body: "lower",
+    });
+  });
+
+  it("comes after every exercise that existed before it", () => {
+    // EZ-bar Drag Curl (#142) was the last exercise before #218.
+    const ids = SEED_LIBRARY.map((e) => e.id);
+    expect(ids.indexOf("outdoor-walk")).toBeGreaterThan(
+      ids.indexOf("ez-bar-drag-curl"),
+    );
+  });
+});

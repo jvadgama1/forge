@@ -1321,4 +1321,13 @@ export const SEED_LIBRARY = [
     secondary: ["forearms"],
     body: "upper",
   },
+  // A walk outdoors, tagged like Outdoor Run (#218). A treadmill walk is Treadmill.
+  {
+    id: "outdoor-walk",
+    name: "Outdoor Walk",
+    type: "cardio",
+    primary: ["quads"],
+    secondary: ["hamstrings", "calves"],
+    body: "lower",
+  },
 ];
